@@ -373,55 +373,371 @@ Cosine(A, B) = (1.2 × 1 + 1.6 × 1 + 2.3 × 0) / (sqrt(1.2^2 + 1.6^2 + 2.3^2) �
 This value represents the similarity between the resume and the job description, with a value of 0.78 indicating a moderate level of similarity.
 
 
-To tackle the problem with proper mapping and roadmap, let's break it down into steps:
-Skill Normalization:
-Split raw skill strings using commas.
-Convert every token to lowercase.
-Apply the provided SKILL_ALIASES mapping to handle synonyms and typos.
-Discard tokens not present in the alias map.
-Deduplication:
-Remove duplicate canonical skills from each resume after normalization.
-Vocabulary Construction:
-Create a shared vocabulary from all normalized and deduplicated resume skills.
-Sort the vocabulary alphabetically to ensure consistency.
-TF-IDF Vector Construction:
-Compute Term Frequency (TF) for each skill in a resume as 1/N, where N is the total number of unique skills in the resume.
-Compute Inverse Document Frequency (IDF) for each skill as ln(10/df), where df is the number of resumes containing the skill.
-Calculate TF-IDF by multiplying TF and IDF for each skill in each resume.
-Job Description Vector Construction:
-Create binary vectors for job descriptions over the shared vocabulary, where 1 indicates the presence of a skill and 0 indicates its absence.
-Cosine Similarity Calculation:
-Calculate the cosine similarity between each resume's TF-IDF vector and each job description's binary vector.
-Ranking and Output:
-Rank resumes by their cosine similarity scores for each job description.
-Output the top 3 matching candidates for each job description, along with their scores rounded to 2 decimal places.
+# Resume Matching Engine
+**Redrob AI Campus Hackathon — Individual Competition**
 
-Roadmap:
-Implement skill normalization and deduplication.
-Construct the shared vocabulary.
-Compute TF-IDF vectors for resumes and binary vectors for job descriptions.
-Calculate cosine similarities and rank candidates.
-Output results in the specified format.
+---
 
-Proper Mapping:
-Use the provided SKILL_ALIASES exactly as given to ensure consistency in skill mapping.
-Apply this mapping during the normalization step to handle skill variations.
+## Problem Statement
 
-By following this roadmap and applying the proper mapping, you can effectively build a resume matching engine that meets the requirements outlined in the problem statement.
+Given 10 resumes from Indian university students (with noisy, misspelled skills) and 3 job descriptions from Korean tech companies, build a program that:
 
-To address the problem statement, we will follow the implementation workflow and the recommended Redrob AI workflow.
-Explore Noisy Tokens: We started by examining the raw skills data from the 10 candidates to identify noisy tokens, such as typos ("Pyhton" instead of "Python"), variations in formatting ("Deep-learning" vs. "Deep Learning"), and inconsistencies in skill naming conventions. This step helped us understand the nature of the data and the challenges in normalizing it.
-Build Normalization Logic: Using the provided SKILL_ALIASES mapping, we developed a normalization process. This involved:
-Splitting raw skill strings into individual tokens using commas as delimiters.
-Converting all tokens to lowercase to reduce case sensitivity issues.
-Applying the SKILLALIASES mapping to standardize skill names. For example, "Pyhton" was mapped to "python", and "Deep-learning" was mapped to "deeplearning".
-Discarding tokens that did not have a corresponding alias in the SKILL_ALIASES mapping to ensure only relevant and standard skills were considered.
-Deduplicate Skills: After normalization, we removed duplicate skills from each candidate's profile. Since the normalization step already reduced variations to a standard form, this involved simply ensuring that each skill appeared only once in a candidate's list of skills.
-Compute TF-IDF Manually: We calculated the Term Frequency-Inverse Document Frequency (TF-IDF) for each skill in the candidates' resumes. The TF-IDF is a statistical measure that evaluates the importance of a word in a document based on its frequency in the document and its rarity across the entire corpus.
-Term Frequency (TF): Calculated as the count of a skill in a resume divided by the total number of unique skills in that resume. After deduplication, TF simplifies to 1/N, where N is the total number of unique skills.
-Inverse Document Frequency (IDF): Calculated as the natural logarithm of the total number of resumes divided by the number of resumes containing the skill. This step highlights the rarity of a skill across the corpus.
-Build JD Vectors: For each Job Description (JD), we created a binary vector representing the required and preferred skills. The vector had the same dimensions as the vocabulary constructed from the normalized and deduplicated skills of all candidates. A '1' in the vector indicated the presence of a skill in the JD, and a '0' indicated its absence.
-Compute Cosine Similarity and Rankings: We calculated the cosine similarity between each candidate's TF-IDF vector and each JD's binary vector. The cosine similarity measures the cosine of the angle between two vectors, providing a measure of how similar the direction of the two vectors is, which in this context, indicates how well a candidate's skills match the requirements of a job.
-Ranking: Candidates were ranked for each JD based on their cosine similarity scores. In cases of ties, candidates were ranked alphabetically by name.
+- Normalizes noisy resume skill data
+- Computes TF-IDF vectors for resumes
+- Builds binary vectors for job descriptions
+- Calculates cosine similarity between resumes and JDs
+- Outputs Top 3 matching candidates per JD
 
-By following the recommended Redrob AI workflow, we systematically addressed the challenges of skill normalization, TF-IDF computation, and candidate ranking, ensuring a thorough and structured approach to solving the problem. This methodology allowed us to leverage the strengths of the Redrob AI platform while adhering to the constraints and guidelines provided in the problem statement.
+---
+
+## Dataset
+
+### 10 Candidates
+
+| ID | Name | Raw Skills |
+|----|------|------------|
+| 01 | Arjun Sharma | Pyhton, MachineLearning, SQL, pandas, numpy, Deep-learning |
+| 02 | Priya Nair | JavaScrpit, Reacts, Node.JS, MongoDb, REST api, HTML/CSS |
+| 03 | Rahul Gupta | Java, Spring Boot, MySql, Microservices, Docker, kubernates |
+| 04 | Sneha Patel | Python, TensorFlow, Keras, NLP, BERT, data-viz, matplotlib |
+| 05 | Vikram Singh | C++, Algoritms, Data Structure, competitive programming, python |
+| 06 | Ananya Krishnan | javascript, vue.js, python, flask, PostgreSQL, AWS, CI/CD |
+| 07 | Karan Mehta | Python, Sklearn, XGboost, feature engineering, SQL, tableau |
+| 08 | Deepika Rao | Java, Android, Kotlin, Firebase, REST, UI/UX, figma |
+| 09 | Aditya Kumar | Reactjs, TypeScrpit, GraphQL, redux, tailwind, nodejs, jest |
+| 10 | Meera Iyer | python, R, statistics, ML, regression, clustering, Power-BI |
+
+### 3 Job Descriptions
+
+| JD | Company | Role | Required Skills |
+|----|---------|------|-----------------|
+| JD-1 | Kakao (Seoul) | ML Engineer | Python, Machine Learning, Deep Learning, TensorFlow, PyTorch, SQL, Data Visualization, NLP, BERT, Feature Engineering, Statistics |
+| JD-2 | Naver (Seongnam) | Backend Engineer | Java, Spring Boot, MySQL, PostgreSQL, Microservices, Docker, Kubernetes, REST API, CI/CD, Redis |
+| JD-3 | Line (Seoul) | Frontend Engineer | JavaScript, React, Vue, TypeScript, REST API, HTML/CSS, Node.js, GraphQL, Redux, Jest, AWS |
+
+---
+
+## Solution — Step by Step
+
+### Step 1: Skill Normalization
+
+Every resume's raw skills are split on commas, lowercased, and mapped through `SKILL_ALIASES`. Tokens not found in the map are discarded.
+
+**Example — Arjun Sharma:**
+
+| Raw Token | Lowercase | Alias Mapped | Action |
+|-----------|-----------|--------------|--------|
+| `Pyhton` | `pyhton` | `python` | ✅ kept |
+| `MachineLearning` | `machinelearning` | `machine_learning` | ✅ kept |
+| `SQL` | `sql` | `sql` | ✅ kept |
+| `pandas` | `pandas` | `pandas` | ✅ kept |
+| `numpy` | `numpy` | `numpy` | ✅ kept |
+| `Deep-learning` | `deep-learning` | `deep_learning` | ✅ kept |
+
+**Example — Sneha Patel (deduplication in action):**
+
+| Raw Token | Mapped To | Note |
+|-----------|-----------|------|
+| `data-viz` | `data_visualization` | first occurrence → kept |
+| `matplotlib` | `data_visualization` | duplicate → discarded |
+
+---
+
+### Step 2: Normalized Skills — All 10 Candidates
+
+| Candidate | Normalized Skills | Count |
+|-----------|------------------|-------|
+| Arjun Sharma | python, machine_learning, sql, pandas, numpy, deep_learning | 6 |
+| Priya Nair | javascript, react, nodejs, mongodb, rest_api, html_css | 6 |
+| Rahul Gupta | java, spring_boot, mysql, microservices, docker, kubernetes | 6 |
+| Sneha Patel | python, tensorflow, keras, nlp, bert, data_visualization | 6 |
+| Vikram Singh | cpp, algorithms, data_structures, competitive_programming, python | 5 |
+| Ananya Krishnan | javascript, vue, python, flask, postgresql, aws, ci_cd | 7 |
+| Karan Mehta | python, machine_learning, xgboost, feature_engineering, sql, data_visualization | 6 |
+| Deepika Rao | java, android, kotlin, firebase, rest_api, ui_ux, figma | 7 |
+| Aditya Kumar | react, typescript, graphql, redux, tailwind, nodejs, jest | 7 |
+| Meera Iyer | python, r, statistics, machine_learning, regression, clustering, data_visualization | 7 |
+
+---
+
+### Step 3: Vocabulary Construction
+
+All unique normalized skills across all resumes, sorted alphabetically — **48 skills total:**
+
+```
+algorithms, android, aws, bert, ci_cd, clustering, competitive_programming, cpp,
+data_structures, data_visualization, deep_learning, docker, feature_engineering,
+figma, firebase, flask, graphql, html_css, java, javascript, jest, keras, kotlin,
+kubernetes, machine_learning, microservices, mongodb, mysql, nlp, nodejs, numpy,
+pandas, postgresql, python, r, react, redux, regression, rest_api, spring_boot,
+sql, statistics, tailwind, tensorflow, typescript, ui_ux, vue, xgboost
+```
+
+> JD skills are NOT added to vocabulary — only resume skills form the vocab.
+
+---
+
+### Step 4: TF-IDF Computation
+
+**Formulas:**
+```
+TF(skill, resume)  =  1 / N          (N = total unique skills in resume)
+IDF(skill)         =  ln(10 / df)    (df = number of resumes containing skill)
+TF-IDF             =  TF × IDF
+```
+
+**Document Frequency (df) for key skills:**
+
+| Skill | Appears in (resumes) | df |
+|-------|---------------------|----|
+| python | Arjun, Sneha, Vikram, Ananya, Karan, Meera | 6 |
+| machine_learning | Arjun, Karan, Meera | 3 |
+| data_visualization | Sneha, Karan, Meera | 3 |
+| java | Rahul, Deepika | 2 |
+| react | Priya, Aditya | 2 |
+| rest_api | Priya, Deepika | 2 |
+| sql | Arjun, Karan | 2 |
+| tensorflow | Sneha only | 1 |
+| bert | Sneha only | 1 |
+| spring_boot | Rahul only | 1 |
+| kubernetes | Rahul only | 1 |
+| typescript | Aditya only | 1 |
+| graphql | Aditya only | 1 |
+
+> Skills with df=1 get IDF = ln(10/1) = 2.3026 — highest weight (very distinctive).
+> Skills with df=6 (python) get IDF = ln(10/6) = 0.5108 — low weight (too common).
+
+---
+
+### Step 5: JD Binary Vectors
+
+JD skills are also normalized through `SKILL_ALIASES` and matched against the vocabulary. A `1` is placed for each matched skill, `0` otherwise.
+
+**JD-1 (Kakao ML Engineer) mapped skills:**
+`python, machine_learning, deep_learning, tensorflow, pytorch, sql, data_visualization, nlp, bert, feature_engineering, statistics`
+> Note: `pytorch` is in JD but not in any resume vocab → contributes 0 to dot product
+
+**JD-2 (Naver Backend Engineer) mapped skills:**
+`java, spring_boot, mysql, postgresql, microservices, docker, kubernetes, rest_api, ci_cd, redis`
+> Note: `redis` is in JD but not in any resume vocab → contributes 0
+
+**JD-3 (Line Frontend Engineer) mapped skills:**
+`javascript, react, vue, typescript, rest_api, html_css, nodejs, graphql, redux, jest, aws`
+
+---
+
+### Step 6: Cosine Similarity
+
+```
+Cosine(A, B) = (A · B) / (|A| × |B|)
+
+A = Resume TF-IDF vector (48 dimensions)
+B = JD binary vector     (48 dimensions)
+```
+
+The dot product only gets contributions from skills that are **both in the resume AND in the JD**. Rare skills (high TF-IDF) matching the JD push the score much higher than common skills.
+
+---
+
+## Full Walkthrough — JD-1: Kakao ML Engineer
+
+**JD requires:** python, machine_learning, deep_learning, tensorflow, sql, data_visualization, nlp, bert, feature_engineering, statistics
+
+### Sneha Patel — Score: 0.57 🥇
+
+Sneha has 6 skills → TF = 1/6 = 0.1667 for each skill.
+
+**Matching skills with JD-1:**
+
+| Skill | TF | df | IDF = ln(10/df) | TF-IDF |
+|-------|----|----|-----------------|--------|
+| python | 0.1667 | 6 | 0.5108 | 0.0851 |
+| tensorflow | 0.1667 | 1 | 2.3026 | 0.3838 |
+| nlp | 0.1667 | 1 | 2.3026 | 0.3838 |
+| bert | 0.1667 | 1 | 2.3026 | 0.3838 |
+| data_visualization | 0.1667 | 3 | 1.2040 | 0.2007 |
+
+→ After cosine normalization → **0.57**
+
+### Karan Mehta — Score: 0.53 🥈
+
+Karan has 6 skills → TF = 1/6 = 0.1667 for each skill.
+
+**Matching skills with JD-1:**
+
+| Skill | TF | df | IDF | TF-IDF |
+|-------|----|----|-----|--------|
+| python | 0.1667 | 6 | 0.5108 | 0.0851 |
+| machine_learning | 0.1667 | 3 | 1.2040 | 0.2007 |
+| feature_engineering | 0.1667 | 1 | 2.3026 | 0.3838 |
+| sql | 0.1667 | 2 | 1.6094 | 0.2682 |
+| data_visualization | 0.1667 | 3 | 1.2040 | 0.2007 |
+
+→ **0.53** — slightly lower than Sneha because `feature_engineering` is less rare than `tensorflow/nlp/bert`
+
+### Arjun Sharma — Score: 0.40 🥉
+
+Arjun has 6 skills → TF = 1/6 = 0.1667 for each skill.
+
+**Matching skills with JD-1:**
+
+| Skill | TF | df | IDF | TF-IDF |
+|-------|----|----|-----|--------|
+| python | 0.1667 | 6 | 0.5108 | 0.0851 |
+| machine_learning | 0.1667 | 3 | 1.2040 | 0.2007 |
+| sql | 0.1667 | 2 | 1.6094 | 0.2682 |
+| deep_learning | 0.1667 | 1 | 2.3026 | 0.3838 |
+
+→ **0.40** — only 4 matches vs Sneha's 5, misses high-value tensorflow/nlp/bert
+
+---
+
+## Full Walkthrough — JD-2: Naver Backend Engineer
+
+**JD requires:** java, spring_boot, mysql, postgresql, microservices, docker, kubernetes, rest_api, ci_cd, redis
+
+### Rahul Gupta — Score: 0.81 🥇
+
+Rahul has 6 skills → TF = 1/6 = 0.1667 for each skill.
+
+**Matching skills with JD-2:**
+
+| Skill | TF | df | IDF | TF-IDF |
+|-------|----|----|-----|--------|
+| java | 0.1667 | 2 | 1.6094 | 0.2682 |
+| spring_boot | 0.1667 | 1 | 2.3026 | 0.3838 |
+| mysql | 0.1667 | 1 | 2.3026 | 0.3838 |
+| microservices | 0.1667 | 1 | 2.3026 | 0.3838 |
+| docker | 0.1667 | 1 | 2.3026 | 0.3838 |
+| kubernetes | 0.1667 | 1 | 2.3026 | 0.3838 |
+
+→ **0.81** — dominant score: all 6 of his skills match the JD, and 5 of them have df=1 (maximum IDF). Perfect backend candidate.
+
+### Ananya Krishnan — Score: 0.28 🥈
+
+Ananya has 7 skills → TF = 1/7 = 0.1429 for each skill.
+
+**Matching skills with JD-2:**
+
+| Skill | TF | df | IDF | TF-IDF |
+|-------|----|----|-----|--------|
+| postgresql | 0.1429 | 1 | 2.3026 | 0.3289 |
+| ci_cd | 0.1429 | 1 | 2.3026 | 0.3289 |
+
+→ **0.28** — only 2 matches but both are rare (df=1), giving decent score despite low overlap
+
+### Deepika Rao — Score: 0.19 🥉
+
+Deepika has 7 skills → TF = 1/7 = 0.1429 for each skill.
+
+**Matching skills with JD-2:**
+
+| Skill | TF | df | IDF | TF-IDF |
+|-------|----|----|-----|--------|
+| java | 0.1429 | 2 | 1.6094 | 0.2299 |
+| rest_api | 0.1429 | 2 | 1.6094 | 0.2299 |
+
+→ **0.19** — 2 matches but both have df=2 (lower IDF than Ananya's df=1 matches), so lower score
+
+---
+
+## Full Walkthrough — JD-3: Line Frontend Engineer
+
+**JD requires:** javascript, react, vue, typescript, rest_api, html_css, nodejs, graphql, redux, jest, aws
+
+### Aditya Kumar — Score: 0.67 🥇
+
+Aditya has 7 skills → TF = 1/7 = 0.1429 for each skill.
+
+**Matching skills with JD-3:**
+
+| Skill | TF | df | IDF | TF-IDF |
+|-------|----|----|-----|--------|
+| react | 0.1429 | 2 | 1.6094 | 0.2299 |
+| typescript | 0.1429 | 1 | 2.3026 | 0.3289 |
+| graphql | 0.1429 | 1 | 2.3026 | 0.3289 |
+| redux | 0.1429 | 1 | 2.3026 | 0.3289 |
+| nodejs | 0.1429 | 2 | 1.6094 | 0.2299 |
+| jest | 0.1429 | 1 | 2.3026 | 0.3289 |
+
+→ **0.67** — 6 matches including 4 rare skills (df=1). His non-matching skill (tailwind) doesn't hurt — just adds to vector magnitude
+
+### Priya Nair — Score: 0.58 🥈
+
+Priya has 6 skills → TF = 1/6 = 0.1667 for each skill.
+
+**Matching skills with JD-3:**
+
+| Skill | TF | df | IDF | TF-IDF |
+|-------|----|----|-----|--------|
+| javascript | 0.1667 | 2 | 1.6094 | 0.2682 |
+| react | 0.1667 | 2 | 1.6094 | 0.2682 |
+| nodejs | 0.1667 | 2 | 1.6094 | 0.2682 |
+| rest_api | 0.1667 | 2 | 1.6094 | 0.2682 |
+| html_css | 0.1667 | 1 | 2.3026 | 0.3838 |
+
+→ **0.58** — 5 matches. Higher TF than Aditya (1/6 vs 1/7) but fewer rare skills, so slightly lower
+
+### Ananya Krishnan — Score: 0.35 🥉
+
+Ananya has 7 skills → TF = 1/7 = 0.1429 for each skill.
+
+**Matching skills with JD-3:**
+
+| Skill | TF | df | IDF | TF-IDF |
+|-------|----|----|-----|--------|
+| javascript | 0.1429 | 2 | 1.6094 | 0.2299 |
+| vue | 0.1429 | 1 | 2.3026 | 0.3289 |
+| aws | 0.1429 | 1 | 2.3026 | 0.3289 |
+
+→ **0.35** — only 3 matches despite being a full-stack developer
+
+---
+
+## Final Output
+
+```
+JD-1 — Kakao (ML Engineer)
+Sneha Patel(0.57), Karan Mehta(0.53), Arjun Sharma(0.40)
+
+JD-2 — Naver (Backend Engineer)
+Rahul Gupta(0.81), Ananya Krishnan(0.28), Deepika Rao(0.19)
+
+JD-3 — Line (Frontend Engineer)
+Aditya Kumar(0.67), Priya Nair(0.58), Ananya Krishnan(0.35)
+```
+
+---
+
+## Code Structure
+
+```python
+normalize_and_deduplicate_skills(skills)  # Step 1 + 2: clean and deduplicate
+build_vocabulary(resumes)                 # Step 3: sorted vocab from resume skills
+compute_tfidf(resumes, vocabulary)        # Step 4: TF-IDF vectors
+build_jd_binary_vector(jd, vocabulary)    # Step 5: binary JD vectors
+compute_cosine_similarity(vec1, vec2)     # Step 6: similarity score
+rank_candidates(jd, resumes)              # Step 6: top 3 sorted with tiebreaking
+```
+
+---
+
+## Constraints Followed
+
+- No external libraries — only `math` and `re` (Python standard library)
+- `SKILL_ALIASES` used exactly as provided, not modified
+- Vocabulary built from resume skills only (not JD skills)
+- TF = 1/N (after deduplication, count per skill is always 1)
+- IDF = ln(10/df), natural log, no smoothing
+- Scores rounded to 2 decimal places
+- Ties broken alphabetically by candidate name
+
+---
+
+## How to Run
+
+```bash
+python resume_matching.py
+```
+
+No installation required. Works on Python 3.6+.
