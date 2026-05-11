@@ -129,7 +129,8 @@ def main():
     for job_description in job_descriptions:
         print(f"JD-{job_description['id']} — {job_description['company']} ({job_description['role']})")
         ranked_candidates = rank_candidates(job_description, resumes)
-        print(", ".join(f"{c[0]}({round(c[1], 2)})" for c in ranked_candidates))
+        # print(", ".join(f"{c[0]}({round(c[1], 2)})" for c in ranked_candidates))
+        print(", ".join(f"{c[0]}({c[1]:.2f})" for c in ranked_candidates))
         print()
 
 
